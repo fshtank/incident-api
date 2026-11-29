@@ -1,11 +1,20 @@
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
+from contextlib import asynccontextmanager
 from .config import settings
 from .models import Service, ServiceCreate, Incident, IncidentCreate, IncidentDetail, IncidentUpdateStatus, SummaryItem
-from . import service
+from . import service, db
 
-app = FastAPI(title="Incident API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create-if-absent on boot. Idempotent (CREATE ... IF NOT EXISTS), so safe on
+    # every startup. NOTE: does NOT create the *database* itself — Postgres requires
+    # the database object to already exist (createdb / CREATE DATABASE first).
+    await db.init_db()
+    yield
+
+app = FastAPI(title="Incident API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
